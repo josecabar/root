@@ -33,5 +33,5 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: DICOM_SumAndViewer-Win64
-        path: dist/DICOM_Sum&Viewer.exe
+        path: dist/DICOM_SumAndViewer.exe
         retention-days: 90
