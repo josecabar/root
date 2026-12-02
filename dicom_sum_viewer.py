@@ -5,41 +5,30 @@ import pydicom
 
 from pydicom.uid import generate_uid
 
-from PySide6.QtWidgets import (
-    QApplication,
-    QMainWindow,
-    QWidget,
-    QPushButton,
-    QFileDialog,
-    QLabel,
-    QLineEdit,
-    QMessageBox,
-    QVBoxLayout,
-    QHBoxLayout,
-    QGroupBox,
-    QRadioButton,
-    QSlider,
-)
+# Reemplazamos PySide6 por Tkinter (nativo de Python)
+import tkinter as tk
+from tkinter import filedialog, messagebox
 
-from PySide6.QtCore import Qt
-
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+# Integración de Matplotlib con Tkinter
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 
 
 # ============================================================
-# CANVAS
+# CANVAS DE VISUALIZACIÓN
 # ============================================================
 
-class DicomCanvas(FigureCanvasQTAgg):
+class DicomCanvas:
 
-    def __init__(self):
+    def __init__(self, master):
 
-        self.figure = Figure()
-
-        super().__init__(self.figure)
+        self.figure = Figure(figsize=(6, 5), dpi=100)
 
         self.ax = self.figure.add_subplot(111)
+
+        self.canvas = FigureCanvasTkAgg(self.figure, master=master)
+
+        self.widget = self.canvas.get_tk_widget()
 
         self.image = None
 
@@ -49,21 +38,23 @@ class DicomCanvas(FigureCanvasQTAgg):
         self.dragging = False
 
         self.last_x = None
+
         self.last_y = None
 
         self.status_callback = None
 
-        self.mpl_connect(
+        # Eventos del ratón en Matplotlib
+        self.figure.canvas.mpl_connect(
             "motion_notify_event",
             self.mouse_move
         )
 
-        self.mpl_connect(
+        self.figure.canvas.mpl_connect(
             "button_press_event",
             self.mouse_press
         )
 
-        self.mpl_connect(
+        self.figure.canvas.mpl_connect(
             "button_release_event",
             self.mouse_release
         )
@@ -88,6 +79,7 @@ class DicomCanvas(FigureCanvasQTAgg):
             self.window_level = np.mean(image)
 
         low = self.window_level - self.window_width / 2
+
         high = self.window_level + self.window_width / 2
 
         self.ax.clear()
@@ -101,17 +93,18 @@ class DicomCanvas(FigureCanvasQTAgg):
 
         self.ax.set_axis_off()
 
-        self.draw()
+        self.canvas.draw()
 
     # --------------------------------------------------------
 
     def mouse_press(self, event):
 
-        if event.button == 3:
+        if event.button == 3:  # Botón derecho
 
             self.dragging = True
 
             self.last_x = event.x
+
             self.last_y = event.y
 
     # --------------------------------------------------------
@@ -130,6 +123,7 @@ class DicomCanvas(FigureCanvasQTAgg):
         if event.xdata is not None and event.ydata is not None:
 
             x = int(event.xdata)
+
             y = int(event.ydata)
 
             if (
@@ -149,9 +143,10 @@ class DicomCanvas(FigureCanvasQTAgg):
                         value
                     )
 
-        if self.dragging:
+        if self.dragging and event.x is not None and event.y is not None:
 
             dx = event.x - self.last_x
+
             dy = event.y - self.last_y
 
             self.window_level += dx
@@ -162,6 +157,7 @@ class DicomCanvas(FigureCanvasQTAgg):
                 self.window_width = 1
 
             self.last_x = event.x
+
             self.last_y = event.y
 
             self.display_image(
@@ -170,23 +166,18 @@ class DicomCanvas(FigureCanvasQTAgg):
 
 
 # ============================================================
-# MAIN WINDOW
+# VENTANA PRINCIPAL (TKINTER)
 # ============================================================
 
-class MainWindow(QMainWindow):
+class MainWindow:
 
-    def __init__(self):
+    def __init__(self, root):
 
-        super().__init__()
+        self.root = root
 
-        self.setWindowTitle(
-            "DICOM Sum Viewer"
-        )
+        self.root.title("DICOM Sum & Viewer")
 
-        self.resize(
-            1200,
-            900
-        )
+        self.root.geometry("1000x800")
 
         self.ds1 = None
         self.ds2 = None
@@ -194,178 +185,145 @@ class MainWindow(QMainWindow):
         self.img1 = None
         self.img2 = None
 
+        self.view_mode = tk.StringVar(value="DICOM1")
+
         self.build_ui()
 
     # --------------------------------------------------------
 
     def build_ui(self):
 
-        central = QWidget()
-
-        self.setCentralWidget(
-            central
+        # Contenedor de controles
+        controls_frame = tk.Frame(
+            self.root,
+            padx=10,
+            pady=10
         )
 
-        layout = QVBoxLayout(
-            central
+        controls_frame.pack(
+            side=tk.TOP,
+            fill=tk.X
         )
 
-        # ====================================================
-        # FICHEROS
-        # ====================================================
+        # DICOM 1 Row
+        row1 = tk.Frame(controls_frame, pady=2)
 
-        files = QGroupBox("DICOM")
+        row1.pack(fill=tk.X)
 
-        files_layout = QVBoxLayout()
+        self.dicom1_edit = tk.Entry(row1)
 
-        files.setLayout(
-            files_layout
+        self.dicom1_edit.pack(
+            side=tk.LEFT,
+            fill=tk.X,
+            expand=True,
+            padx=(0, 5)
         )
 
-        # DICOM1
-
-        row1 = QHBoxLayout()
-
-        self.dicom1_edit = QLineEdit()
-
-        btn1 = QPushButton("Abrir DICOM 1")
-
-        btn1.clicked.connect(
-            self.load_dicom1
+        btn1 = tk.Button(
+            row1,
+            text="Abrir DICOM 1",
+            command=self.load_dicom1
         )
 
-        row1.addWidget(
-            self.dicom1_edit
+        btn1.pack(side=tk.RIGHT)
+
+        # DICOM 2 Row
+        row2 = tk.Frame(controls_frame, pady=2)
+
+        row2.pack(fill=tk.X)
+
+        self.dicom2_edit = tk.Entry(row2)
+
+        self.dicom2_edit.pack(
+            side=tk.LEFT,
+            fill=tk.X,
+            expand=True,
+            padx=(0, 5)
         )
 
-        row1.addWidget(btn1)
-
-        # DICOM2
-
-        row2 = QHBoxLayout()
-
-        self.dicom2_edit = QLineEdit()
-
-        btn2 = QPushButton("Abrir DICOM 2")
-
-        btn2.clicked.connect(
-            self.load_dicom2
+        btn2 = tk.Button(
+            row2,
+            text="Abrir DICOM 2",
+            command=self.load_dicom2
         )
 
-        row2.addWidget(
-            self.dicom2_edit
+        btn2.pack(side=tk.RIGHT)
+
+        # Salida Row
+        row3 = tk.Frame(controls_frame, pady=5)
+
+        row3.pack(fill=tk.X)
+
+        tk.Label(
+            row3,
+            text="Nombre suma:"
+        ).pack(side=tk.LEFT)
+
+        self.output_name = tk.Entry(row3)
+
+        self.output_name.insert(0, "suma.dcm")
+
+        self.output_name.pack(
+            side=tk.LEFT,
+            padx=5
         )
 
-        row2.addWidget(btn2)
-
-        files_layout.addLayout(
-            row1
+        save_button = tk.Button(
+            row3,
+            text="Guardar SUMA",
+            command=self.save_sum
         )
 
-        files_layout.addLayout(
-            row2
+        save_button.pack(side=tk.LEFT, padx=5)
+
+        # Modos de Visualización (RadioButtons)
+        row4 = tk.LabelFrame(
+            controls_frame,
+            text="Visualización",
+            padx=5,
+            pady=5
         )
 
-        layout.addWidget(files)
-
-        # ====================================================
-        # SALIDA
-        # ====================================================
-
-        save_row = QHBoxLayout()
-
-        save_row.addWidget(
-            QLabel("Nombre suma")
+        row4.pack(
+            fill=tk.X,
+            pady=5
         )
 
-        self.output_name = QLineEdit(
-            "suma.dcm"
+        modes = [("DICOM1", "DICOM1"), ("DICOM2", "DICOM2"), ("SUMA", "SUMA")]
+
+        for text, mode in modes:
+
+            tk.Radiobutton(
+                row4,
+                text=text,
+                variable=self.view_mode,
+                value=mode,
+                command=self.update_display
+            ).pack(side=tk.LEFT, padx=15)
+
+        # Visor Gráfico
+        self.canvas = DicomCanvas(self.root)
+
+        self.canvas.widget.pack(
+            side=tk.TOP,
+            fill=tk.BOTH,
+            expand=True
         )
 
-        save_row.addWidget(
-            self.output_name
+        self.canvas.status_callback = self.update_status
+
+        # Barra de estado
+        self.status = tk.Label(
+            self.root,
+            text="X=- Y=- Valor=-",
+            bd=1,
+            relief=tk.SUNKEN,
+            anchor=tk.W
         )
 
-        save_button = QPushButton(
-            "Guardar SUMA"
-        )
-
-        save_button.clicked.connect(
-            self.save_sum
-        )
-
-        save_row.addWidget(
-            save_button
-        )
-
-        layout.addLayout(
-            save_row
-        )
-
-        # ====================================================
-        # MODOS
-        # ====================================================
-
-        mode_box = QGroupBox(
-            "Visualización"
-        )
-
-        mode_layout = QHBoxLayout()
-
-        mode_box.setLayout(
-            mode_layout
-        )
-
-        self.rb1 = QRadioButton(
-            "DICOM1"
-        )
-
-        self.rb2 = QRadioButton(
-            "DICOM2"
-        )
-
-        self.rbs = QRadioButton(
-            "SUMA"
-        )
-
-        self.rb1.setChecked(True)
-
-        for rb in (
-            self.rb1,
-            self.rb2,
-            self.rbs,
-        ):
-            rb.toggled.connect(
-                self.update_display
-            )
-            mode_layout.addWidget(
-                rb
-            )
-
-        layout.addWidget(
-            mode_box
-        )
-
-        # ====================================================
-        # VISOR
-        # ====================================================
-
-        self.canvas = DicomCanvas()
-
-        self.canvas.status_callback = (
-            self.update_status
-        )
-
-        layout.addWidget(
-            self.canvas
-        )
-
-        self.status = QLabel(
-            "X=- Y=- Valor=-"
-        )
-
-        layout.addWidget(
-            self.status
+        self.status.pack(
+            side=tk.BOTTOM,
+            fill=tk.X
         )
 
     # --------------------------------------------------------
@@ -385,8 +343,7 @@ class MainWindow(QMainWindow):
             self.img2.shape
         ):
 
-            QMessageBox.warning(
-                self,
+            messagebox.showwarning(
                 "Error",
                 "Dimensiones distintas"
             )
@@ -411,8 +368,7 @@ class MainWindow(QMainWindow):
             and list(spacing1) != list(spacing2)
         ):
 
-            QMessageBox.warning(
-                self,
+            messagebox.showwarning(
                 "Error",
                 f"PixelSpacing distinto\n"
                 f"{spacing1}\n"
@@ -440,8 +396,7 @@ class MainWindow(QMainWindow):
             != list(orientation2)
         ):
 
-            QMessageBox.warning(
-                self,
+            messagebox.showwarning(
                 "Error",
                 "Orientación distinta"
             )
@@ -454,9 +409,8 @@ class MainWindow(QMainWindow):
 
     def load_dicom1(self):
 
-        path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Abrir DICOM"
+        path = filedialog.askopenfilename(
+            title="Abrir DICOM 1"
         )
 
         if not path:
@@ -469,9 +423,9 @@ class MainWindow(QMainWindow):
             .astype(np.float32)
         )
 
-        self.dicom1_edit.setText(
-            path
-        )
+        self.dicom1_edit.delete(0, tk.END)
+
+        self.dicom1_edit.insert(0, path)
 
         self.update_display()
 
@@ -479,9 +433,8 @@ class MainWindow(QMainWindow):
 
     def load_dicom2(self):
 
-        path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Abrir DICOM"
+        path = filedialog.askopenfilename(
+            title="Abrir DICOM 2"
         )
 
         if not path:
@@ -494,9 +447,9 @@ class MainWindow(QMainWindow):
             .astype(np.float32)
         )
 
-        self.dicom2_edit.setText(
-            path
-        )
+        self.dicom2_edit.delete(0, tk.END)
+
+        self.dicom2_edit.insert(0, path)
 
         self.update_display()
 
@@ -510,6 +463,9 @@ class MainWindow(QMainWindow):
         contraste_actual = (
             fondo - np.min(img)
         )
+
+        if contraste_actual == 0:
+            return img
 
         factor = (
             contraste_objetivo /
@@ -554,7 +510,7 @@ class MainWindow(QMainWindow):
         resultado = np.minimum(
             img1n,
             img2n
-            )
+        )
 
         return resultado
 
@@ -572,11 +528,13 @@ class MainWindow(QMainWindow):
         if not self.validate():
             return
 
-        if self.rb1.isChecked():
+        mode = self.view_mode.get()
+
+        if mode == "DICOM1":
 
             image = self.img1
 
-        elif self.rb2.isChecked():
+        elif mode == "DICOM2":
 
             image = self.img2
 
@@ -597,8 +555,8 @@ class MainWindow(QMainWindow):
         value
     ):
 
-        self.status.setText(
-            f"X={x} "
+        self.status.config(
+            text=f"X={x} "
             f"Y={y} "
             f"Valor={value:.1f}"
         )
@@ -636,6 +594,7 @@ class MainWindow(QMainWindow):
         ds_out = self.ds1.copy()
 
         ds_out.Rows = output.shape[0]
+
         ds_out.Columns = output.shape[1]
 
         ds_out.BitsAllocated = (
@@ -667,11 +626,11 @@ class MainWindow(QMainWindow):
         )
 
         folder = os.path.dirname(
-            self.dicom1_edit.text()
+            self.dicom1_edit.get()
         )
 
         filename = (
-            self.output_name.text()
+            self.output_name.get()
         )
 
         path = os.path.join(
@@ -681,23 +640,20 @@ class MainWindow(QMainWindow):
 
         ds_out.save_as(path)
 
-        QMessageBox.information(
-            self,
+        messagebox.showinfo(
             "Correcto",
             f"Guardado:\n{path}"
         )
 
 
 # ============================================================
-# MAIN
+# INICIO DE LA APLICACIÓN
 # ============================================================
 
 if __name__ == "__main__":
 
-    app = QApplication(sys.argv)
+    root = tk.Tk()
 
-    window = MainWindow()
+    app = MainWindow(root)
 
-    window.show()
-
-    sys.exit(app.exec())
+    root.mainloop()
