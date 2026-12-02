@@ -27,7 +27,7 @@ jobs:
 
     - name: Build EXE with PyInstaller
       run: |
-        pyinstaller --onefile --windowed --name=DICOM_Sum&Viewer dicom_sum_viewer.py
+        pyinstaller --onefile --windowed --name=DICOM_SumAndViewer dicom_sum_viewer.py
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4
