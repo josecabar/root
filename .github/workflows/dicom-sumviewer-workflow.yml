@@ -18,13 +18,13 @@ jobs:
 
     - name: Install dependencies
       run: |
-        python -m pip install --upgrade pip
+        python -m pip install --upgrade pip setuptools wheel
         pip install pyinstaller
         pip install -r dicom_sumfusion_requirements.txt
 
     - name: Build EXE with PyInstaller
       run: |
-        pyinstaller --onefile --windowed --collect-all PySide6 --name=DICOM_SumAndViewer dicom_sum_viewer.py
+        pyinstaller --clean --onefile --windowed --name=DICOM_SumAndViewer dicom_sum_viewer.py
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4
